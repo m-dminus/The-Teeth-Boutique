@@ -65,4 +65,4 @@ Redirect 301 /about-us/smile-gallery/ /about/
 Redirect 302 /about/smile-gallery/ /about/
 Redirect 301 /sitemap/ /
 Redirect 301 /disclaimer/termsandconditions/ /terms/
-Redirect 301 /disclaimer/privacy-policy/ /privacy/
+Redirect 301 /disclaimer/privacy-policy/ /notice-of-privacy-practices/
