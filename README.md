@@ -5,11 +5,11 @@ https://www.theteethboutique.com with GitHub Pages.
 
 | Path | What it is |
 | --- | --- |
-| `site/` | The 88 built pages, one folder per URL, plus `404.html`, `sitemap.xml`, `robots.txt`, `static/` (CSS, JS, logos, the four fillable PDFs), `.nojekyll` and a `CNAME` file. This folder is published as is. (GitHub ignores the `CNAME` file when a site is published by a GitHub Actions workflow, as this one is; it is kept only for a branch-based deploy.) |
+| `site/` | The 88 built pages, one folder per URL, plus `404.html`, `sitemap.xml`, `robots.txt`, `static/` (CSS, JS, logos, the four fillable PDFs), `.nojekyll` and a `CNAME` file. This folder is published as is. The `CNAME` file is what tells GitHub Pages the site's address (`www.theteethboutique.com`), so keep it. |
 | `site/patient-information/…` and the other legacy folders | 64 small pages, one per address of the old site, that send the visitor on to the new address, plus one that sends `/about/smile-gallery/` to `/about/` while the gallery has no photographs (`tools/redirects.csv` lists all 65). GitHub Pages cannot send server-side 301s, so these pages do the job with an instant `meta refresh`, a `canonical` link to the new address and `noindex`. |
 | `site/.htaccess`, `site/_redirects` | The same 65 redirects for an Apache or Netlify host. Not published here (the workflow leaves them out). |
 | `tools/make_redirect_pages.py` | Regenerates the redirect pages from `tools/redirects.csv`. Run it from the repository root after changing the list. |
-| `.github/workflows/pages.yml` | Publishes `site/` on every push to `main`, or from the Actions tab. |
+| `.github/workflows/pages.yml` | On every push to `main`, or from the Actions tab, copies `site/` to the `gh-pages` branch. GitHub Pages serves that branch. Never edit `gh-pages` by hand: each publish replaces it. |
 
 The site's source kit (the page copy, the Jinja template, the build script and the Node/PostgreSQL backend)
 lives in the private repository `TheTeethBoutique/TB-Site`. Rebuild there, then copy `dist/` over `site/`
@@ -33,18 +33,19 @@ Today the domain is registered at GoDaddy, its DNS is served by the old website 
 (`ns1.pbhsdns.com`, `ns2.pbhsdns.com`), and the old site answers on Cloudflare addresses. Email for the domain
 is at Proton Mail and must keep working, so every mail record below is copied from the current zone.
 
-1. **GitHub → this repository → Settings → Pages → Build and deployment → Source: GitHub Actions.** Leave
-   Custom domain empty for now (step 5). The deploy workflow cannot do this step itself: the `enablement`
-   option of `actions/configure-pages` needs a personal access token, not the workflow's built-in token, so
-   until Pages is switched on here every run fails at "Get Pages site failed".
-2. **Run the workflow** (Actions tab → "Deploy site to GitHub Pages" → Run workflow), or merge anything to
-   `main`. The site is then served at `https://m-dminus.github.io/The-Teeth-Boutique/`. That address only
-   proves the deploy ran: it shows the pages unstyled, with dead menu links, because every page, stylesheet and
-   link path starts at the domain root (`/static/...`, `/services/`), and on `github.io` the root is not this
-   site. Do not judge the site there. Judge it on `https://www.theteethboutique.com` after step 5.
-3. **GoDaddy → the domain → DNS → Nameservers → change to GoDaddy's default nameservers.** This takes the zone
+Done on 2026-12-04:
+
+- GitHub Pages is on for this repository and serves the `gh-pages` branch. The first build and deploy
+  succeeded.
+- The custom domain is set to `www.theteethboutique.com` (GitHub read it from `site/CNAME`). Because of that,
+  `https://m-dminus.github.io/The-Teeth-Boutique/` now redirects to the domain, and until the DNS below points
+  here that redirect lands on the old site.
+
+Still to do, in this order (steps 1 and 2 are one sitting at GoDaddy):
+
+1. **GoDaddy → the domain → DNS → Nameservers → change to GoDaddy's default nameservers.** This takes the zone
    away from the old vendor. Before saving, confirm DNSSEC is off (it is, as of 2026-10-09: no DS record).
-4. **GoDaddy → DNS records.** Delete whatever GoDaddy pre-fills for `@` and `www` (parking/forwarding records),
+2. **GoDaddy → DNS records.** Delete whatever GoDaddy pre-fills for `@` and `www` (parking/forwarding records),
    then add exactly these:
 
    | Type | Name | Value | Why |
@@ -70,13 +71,9 @@ is at Proton Mail and must keep working, so every mail record below is copied fr
    Do not add a wildcard (`*`) record. The mail records are the ones the current zone answers with on
    2026-10-09; if the old vendor's zone holds other records (a subdomain for another service), ask them for a
    zone export before switching, because those would stop resolving.
-5. **GitHub → Settings → Pages → Custom domain: enter `www.theteethboutique.com` and Save**, in the same
-   sitting as the DNS change. Do it then and not earlier: once a custom domain is set, the `github.io` review
-   address redirects to it, and until DNS points here that redirect lands on the old site. GitHub then runs a
-   DNS check against the records above.
-6. **Wait for DNS**, then in GitHub → Settings → Pages tick **Enforce HTTPS** once it becomes available (GitHub
+3. **Wait for DNS**, then in GitHub → Settings → Pages tick **Enforce HTTPS** once it becomes available (GitHub
    issues the certificate itself; the option can take up to 24 hours to appear after DNS changes).
-7. **Verify the domain in GitHub** (Settings → Pages → Verified domains for the account) by adding the TXT record
+4. **Verify the domain in GitHub** (Settings → Pages → Verified domains for the account) by adding the TXT record
    GitHub shows there. This stops anyone else from pointing a GitHub Pages site at a subdomain of the domain.
 
 To go back to the old site: switch the nameservers at GoDaddy back to `ns1.pbhsdns.com` / `ns2.pbhsdns.com`.
