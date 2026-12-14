@@ -16,17 +16,22 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'   # a manual run on any other branch must not replace the live site
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Leave host-specific files out of the published site
         run: rm -f site/.htaccess site/_redirects   # Apache / Netlify redirect lists; the legacy URLs are served as redirect pages instead
       - name: Publish site/ to the gh-pages branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          test -f site/CNAME && test -f site/.nojekyll && test -f site/index.html
+          # One test per line: under "bash -e" a failed test inside an && chain does not stop the script.
+          for f in CNAME .nojekyll index.html; do
+            test -f "site/$f" || { echo "::error::site/$f is missing"; exit 1; }
+          done
+          test "$(cat site/CNAME)" = "www.theteethboutique.com" || { echo "::error::site/CNAME does not hold www.theteethboutique.com"; exit 1; }
           cd site
           git init -q -b gh-pages
           git config user.name "github-actions[bot]"
