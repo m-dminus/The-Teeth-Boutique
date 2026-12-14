@@ -1,16 +1,17 @@
 # The Teeth Boutique — website
 
-The public website of The Teeth Boutique (1933 W Irving Park Rd, Suite 1, Chicago, IL 60613), published at
-https://www.theteethboutique.com with GitHub Pages.
+The public website of The Teeth Boutique (1933 W Irving Park Rd, Suite 1, Chicago, IL 60613), published with
+GitHub Pages for https://www.theteethboutique.com. The domain's DNS still points at the old site until the
+steps under "Going live" are done.
 
 | Path | What it is |
 | --- | --- |
-| `site/` | The 89 built pages, one folder per URL, plus `404.html`, `sitemap.xml`, `robots.txt`, `static/` (CSS, JS, logos, the four fillable PDFs, the printable Notice of Privacy Practices), `.nojekyll` and a `CNAME` file. This folder is published as is. The `CNAME` file is what tells GitHub Pages the site's address (`www.theteethboutique.com`), so keep it. |
+| `site/` | The 89 built pages (88 folders, one per URL, and `404.html`), plus `sitemap.xml`, `robots.txt`, `static/` (CSS, JS, logos, the four fillable PDFs, the printable Notice of Privacy Practices), `.nojekyll` and a `CNAME` file. This folder is published as is. The `CNAME` file is what tells GitHub Pages the site's address (`www.theteethboutique.com`), so keep it. |
 | `site/notice-of-privacy-practices/` | The practice's HIPAA Notice of Privacy Practices (effective October 2024), word for word from pages 4 and 5 of the office's patient packet ("Teeth Boutique Final Patient Packet.pdf"). The same two pages are the printable copy at `site/static/files/tb-notice-of-privacy-practices.pdf`. Every page links to it from the footer, because a covered entity with a website must post its notice there (45 CFR 164.520(c)(3)(i)). The one difference from the paper: the paper prints the HHS web address twice with stray brackets, and the page shows it once as a link. When the practice revises its notice, replace the text here and the PDF together, and never edit the wording on its own. This page exists only in this repository, not in the source kit. |
 | `site/patient-information/…` and the other legacy folders | 64 small pages, one per address of the old site, that send the visitor on to the new address, plus one that sends `/about/smile-gallery/` to `/about/` while the gallery has no photographs (`tools/redirects.csv` lists all 65). GitHub Pages cannot send server-side 301s, so these pages do the job with an instant `meta refresh`, a `canonical` link to the new address and `noindex`. |
 | `site/.htaccess`, `site/_redirects` | The same 65 redirects for an Apache or Netlify host. Not published here (the workflow leaves them out). |
 | `tools/make_redirect_pages.py` | Regenerates the redirect pages from `tools/redirects.csv`. Run it from the repository root after changing the list. |
-| `.github/workflows/pages.yml` | On every push to `main`, or from the Actions tab, copies `site/` to the `gh-pages` branch. GitHub Pages serves that branch. Never edit `gh-pages` by hand: each publish replaces it. |
+| `.github/workflows/pages.yml` | On every push to `main`, or from the Actions tab on `main`, copies `site/` to the `gh-pages` branch. GitHub Pages serves that branch. Never edit `gh-pages` by hand: each publish replaces it. The workflow's green check only means the branch was pushed; the run named "pages build and deployment" that follows it is the one that puts the site live, so check that one too. The workflow refuses to publish if `site/CNAME`, `site/.nojekyll` or `site/index.html` is missing. |
 
 The site's source kit (the page copy, the Jinja template, the build script and the Node/PostgreSQL backend)
 lives in the private repository `TheTeethBoutique/TB-Site`. Rebuild there, then copy `dist/` over `site/`
@@ -86,7 +87,8 @@ Practices page was added:
 
 - The notice on the page matches pages 4 and 5 of the office's patient packet word for word (464 words, compared
   by script), apart from the HHS web address noted above. The printable PDF's two pages equal the packet's.
-- 5,034 internal links, sources and redirect targets across all 154 HTML files resolve; 0 broken. All 65
+- 5,034 internal links, sources, redirect targets, canonical and `og:url` addresses across all 154 HTML files
+  resolve; 0 broken (the 2026-11-07 figure below did not count `og:url`; counted that way today's is 4,946). All 65
   redirect pages land on their `tools/redirects.csv` target, and the 87 `sitemap.xml` URLs are all real pages.
   All 89 pages carry the footer link to the notice exactly once.
 - The notice at nine screen sizes from 320x568 to 1920x1080, phones held sideways included: text visible, no
