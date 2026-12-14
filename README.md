@@ -81,7 +81,24 @@ To go back to the old site: switch the nameservers at GoDaddy back to `ns1.pbhsd
 
 ## Checks before launch
 
-Serve `site/` with any static file server and browse it. Results on 2026-11-07, after the launch cleanup
+Serve `site/` with any static file server and browse it. Results on 2026-12-14, after the Notice of Privacy
+Practices page was added:
+
+- The notice on the page matches pages 4 and 5 of the office's patient packet word for word (464 words, compared
+  by script), apart from the HHS web address noted above. The printable PDF's two pages equal the packet's.
+- 5,034 internal links, sources and redirect targets across all 154 HTML files resolve; 0 broken. All 65
+  redirect pages land on their `tools/redirects.csv` target, and the 87 `sitemap.xml` URLs are all real pages.
+  All 89 pages carry the footer link to the notice exactly once.
+- The notice at nine screen sizes from 320x568 to 1920x1080, phones held sideways included: text visible, no
+  horizontal overflow, no script errors. The first version of the page failed this at 568x320, 480x320 and
+  667x375: the whole notice sat in one fade-in block (`class="rv"`), and `main.js` only revealed a block once
+  12% of it was on screen, which a block that tall never reaches on a short screen. Three changes followed:
+  the notice no longer fades in at all, `main.js` reveals a block as soon as any part of it is on screen, and
+  every page carries a `<noscript>` style so fade-in blocks are visible with JavaScript off (before, they
+  stayed invisible).
+- Footer on all 89 pages at 390 px and 1280 px: six links, none clipped or overlapping, no horizontal overflow.
+
+Earlier results on 2026-11-07, after the launch cleanup
 (empty photo frames removed, Smile Gallery hidden, footer gutter fixed, draft labels removed):
 
 - 4,806 internal links, sources and redirect targets across all 153 HTML files resolve; 0 broken. All 65
