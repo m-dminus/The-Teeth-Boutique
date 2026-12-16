@@ -22,6 +22,12 @@
   // between pick and submit). Cleared whenever the user picks again.
   var state = { reason: null, offset: 0, day: null, slot: null, byDay: {}, loading: false, notice: null };
 
+  // loadSeq numbers the availability requests: only the latest may change the calendar, so a slow reply
+  // for a choice the visitor has since changed is dropped. pendingKey is the data-k of the button that
+  // had focus when the calendar started loading, to focus again once that button is back on screen.
+  var loadSeq = 0;
+  var pendingKey = null;
+
   // ---------- date helpers ----------
   function chicagoDateStr(d) {
     return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
@@ -86,10 +92,12 @@
   // ---------- data ----------
   function loadAvailability(root, cb) {
     var from = addDays(chicagoDateStr(new Date()), state.offset * WINDOW_DAYS);
+    var seq = ++loadSeq;
     state.loading = true;
     render(root);
     if (DEMO) {
       setTimeout(function () {
+        if (seq !== loadSeq) return;
         state.byDay = demoAvailability(from);
         state.from = from;
         state.loading = false;
@@ -103,11 +111,13 @@
       if (!r.ok) throw new Error("availability " + r.status);
       return r.json();
     }).then(function (d) {
+      if (seq !== loadSeq) return;
       state.byDay = d.byDay || {};
       state.from = d.from || from;
       state.loading = false;
       cb();
     }).catch(function () {
+      if (seq !== loadSeq) return;
       state.loading = false;
       state.offline = true;
       cb();
@@ -122,10 +132,37 @@
     return n;
   }
 
+  // Every render rebuilds the box, which would drop keyboard focus to the page. Each choice button has
+  // a data-k key, and focus goes back to the button with the same key (or, if that one is now disabled,
+  // to the first enabled button beside it). "Checking the calendar" goes in a status line that stays on
+  // the page, because a message inserted together with the box is not reliably read by screen readers.
   function render(root) {
     var box = root.querySelector(".bk-box") || root.appendChild(el("div", "bk-box"));
+    var status = root.querySelector(".bk-status");
+    if (!status) {
+      status = root.appendChild(el("p", "bk-note bk-status"));
+      status.setAttribute("role", "status");
+    }
+    var a = document.activeElement;
+    var dropped = !a || a === document.body;
+    var inBox = !dropped && box.contains(a);
+    var k = (inBox && a.getAttribute("data-k")) || ((inBox || dropped) && pendingKey) || null;
+    pendingKey = null;
     box.innerHTML = "";
+    status.textContent = state.reason && state.loading && !state.done && !state.offline ? "Checking the calendar\u2026" : "";
+    build(root, box);
+    a = document.activeElement;
+    if (!k || (a && a !== document.body)) return;
+    var t = null;
+    Array.prototype.forEach.call(box.querySelectorAll("[data-k]"), function (n) {
+      if (!t && n.getAttribute("data-k") === k) t = n;
+    });
+    if (t && t.disabled) t = t.parentNode.querySelector("button:not([disabled])");
+    if (t) t.focus();
+    else if (state.loading) pendingKey = k;
+  }
 
+  function build(root, box) {
     // A held time outranks an availability failure: both can be set when the
     // user re-picks a reason while the request is in flight and that reload
     // fails, and the confirmation is what matters then.
@@ -140,6 +177,7 @@
       var b = el("button", "bk-pill", r.label);
       b.type = "button";
       b.setAttribute("aria-pressed", state.reason === r.id ? "true" : "false");
+      b.setAttribute("data-k", "r:" + r.id);
       b.addEventListener("click", function () {
         state.reason = r.id; state.day = null; state.slot = null; state.offset = 0; state.notice = null;
         loadAvailability(root, function () { render(root); });
@@ -153,7 +191,7 @@
     box.appendChild(s1);
     if (!state.reason) return;
 
-    if (state.loading) { box.appendChild(el("p", "bk-note", "Checking the calendar\u2026")); return; }
+    if (state.loading) return; // render() has put "Checking the calendar" in the status line
 
     // Step 2 - day
     var s2 = el("div", "bk-step");
@@ -162,12 +200,14 @@
     var nav = el("div", "bk-nav");
     var prev = el("button", "bk-navbtn", "\u2039 Earlier");
     prev.type = "button"; prev.disabled = state.offset === 0;
+    prev.setAttribute("data-k", "nav:prev");
     prev.addEventListener("click", function () {
       state.offset--; state.day = null; state.slot = null;
       loadAvailability(root, function () { render(root); });
     });
     var next = el("button", "bk-navbtn", "Later \u203a");
     next.type = "button"; next.disabled = state.offset >= MAX_OFFSET;
+    next.setAttribute("data-k", "nav:next");
     next.addEventListener("click", function () {
       state.offset++; state.day = null; state.slot = null;
       loadAvailability(root, function () { render(root); });
@@ -185,6 +225,7 @@
       b2.type = "button";
       b2.disabled = !has;
       b2.setAttribute("aria-pressed", state.day === dayStr ? "true" : "false");
+      b2.setAttribute("data-k", "d:" + dayStr);
       b2.appendChild(el("span", "bk-day-dow", chip.dow));
       b2.appendChild(el("span", "bk-day-num", chip.num));
       b2.appendChild(el("span", "bk-day-mon", chip.mon));
@@ -226,6 +267,7 @@
         var tb = el("button", "bk-pill bk-time", fmtTime(iso));
         tb.type = "button";
         tb.setAttribute("aria-pressed", state.slot === iso ? "true" : "false");
+        tb.setAttribute("data-k", "t:" + iso);
         tb.addEventListener("click", function () { state.slot = iso; state.notice = null; render(root); });
         tp.appendChild(tb);
       });
@@ -247,11 +289,11 @@
       '<label>First name<input name="firstName" autocomplete="given-name" required maxlength="100"></label>' +
       '<label>Last name<input name="lastName" autocomplete="family-name" required maxlength="100"></label>' +
       '<label>Phone<input name="phone" type="tel" autocomplete="tel" required maxlength="20"></label>' +
-      '<label>Email (for your confirmation)<input name="email" type="email" autocomplete="email" maxlength="255"></label>' +
+      '<label>Email (optional, for your confirmation)<input name="email" type="email" autocomplete="email" maxlength="255"></label>' +
       '<fieldset class="bk-radio"><legend>Have you been here before?</legend>' +
       '<label><input type="radio" name="newPatient" value="yes" checked> I\u2019m new</label>' +
       '<label><input type="radio" name="newPatient" value="no"> Returning patient</label></fieldset>' +
-      '<label class="bk-wide">Anything brief we should know? <span class="bk-hint">(please save health details for your visit)</span>' +
+      '<label class="bk-wide">Anything brief we should know? <span class="bk-hint">(optional \u2014 please save health details for your visit)</span>' +
       '<input name="notes" maxlength="300"></label>' +
       '<fieldset class="bk-radio bk-consent"><legend>Texts from the practice</legend>' +
       '<label><input type="checkbox" name="smsConsent" checked> Text me appointment reminders and confirmations</label>' +
@@ -336,6 +378,7 @@
           state.notice = (typeof body.error === "string" && body.error) ||
                          "That time was just taken \u2014 pick another slot";
           state.slot = null;
+          pendingKey = "d:" + state.day; // focus the chosen day again once the calendar is back
           loadAvailability(root, function () { render(root); });
         } else {
           throw new Error((res.body && res.body.error) || "request failed");
@@ -345,13 +388,16 @@
         err.textContent = "Something went wrong on our end. Call 773-857-2290 and we\u2019ll book you by phone.";
         err.hidden = false;
         btn.disabled = false; btn.textContent = "Hold this time";
+        // Disabling the focused button sent focus to the page; give it back.
+        if (document.activeElement === document.body && form.isConnected) btn.focus();
       });
   }
 
   function renderDone(box) {
     var c = el("div", "bk-confirm");
     c.appendChild(el("p", "bk-confirm-mark", "\u2713"));
-    c.appendChild(el("h3", null, "Your time is held"));
+    var h = el("h2", null, "Your time is held");
+    c.appendChild(h);
     var done = state.done;
     var reason = reasonById(done.reason);
     var day = done.day || chicagoDateStr(new Date(done.startsAt));
@@ -366,22 +412,36 @@
     again.type = "button";
     again.addEventListener("click", function () {
       state.done = null; state.slot = null; state.day = null; state.notice = null;
+      pendingKey = "r:" + state.reason; // focus lands on the chosen reason, not on the page
       loadAvailability(again.closest(".bk-root") || document.getElementById("bk-root"), function () {
         render(document.getElementById("bk-root"));
       });
     });
     c.appendChild(again);
     box.appendChild(c);
+    takeFocus(box, h);
+  }
+
+  // Both result views replace the box after a visitor's action, which drops focus to the page. Put it on
+  // the new heading instead, so keyboard and screen-reader users land on the result and hear it, unless
+  // focus has meanwhile gone somewhere else on the page.
+  function takeFocus(box, h) {
+    var a = document.activeElement;
+    if (a && a !== document.body && !box.contains(a)) return;
+    h.tabIndex = -1;
+    h.focus();
   }
 
   function renderOffline(box) {
     var c = el("div", "bk-confirm bk-offline");
-    c.appendChild(el("h3", null, "Online scheduling is briefly unavailable"));
+    var h = el("h2", null, "Online scheduling is briefly unavailable");
+    c.appendChild(h);
     c.appendChild(el("p", null, "Call 773-857-2290 and a person will book you directly \u2014 Monday & Wednesday 9:30\u20135, Saturday 9\u20133, other days by appointment."));
     var a = el("a", "btn btn-solid", "Call 773-857-2290");
     a.href = "tel:+17738572290";
     c.appendChild(a);
     box.appendChild(c);
+    takeFocus(box, h);
   }
 
   function init() {
@@ -389,6 +449,7 @@
     if (!root) return;
     // fresh state per page render (the preview re-renders the page on route change)
     state = { reason: null, offset: 0, day: null, slot: null, byDay: {}, loading: false, notice: null };
+    loadSeq++; pendingKey = null; // a request still out from before a re-init must not touch the new state
     root.innerHTML = "";
     root.className = "bk-root";
     render(root);

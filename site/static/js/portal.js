@@ -45,6 +45,10 @@
     return "";
   }
 
+  // A 2xx reply that is not a JSON object (a proxy or parked page answering for the API) counts as a
+  // failure, so it can never show as an empty balance, an empty record or a saved change. Every other
+  // reply's body is an object ({} when it is not JSON), so r.body.error is always safe to read.
+  var BAD_REPLY_TEXT = "The portal could not read the practice's reply \u2014 try again or call 773-857-2290.";
   function api(path, method, body) {
     return fetch(API + "/api/portal" + path, {
       method: method || "GET",
@@ -52,11 +56,42 @@
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        return { ok: r.ok, status: r.status, body: j };
+      return r.text().catch(function () { return ""; }).then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) { j = null; }
+        var isObj = !!j && typeof j === "object" && !Array.isArray(j);
+        if (r.ok && !isObj) return { ok: false, status: r.status, body: { error: BAD_REPLY_TEXT }, unreadable: true };
+        return { ok: r.ok, status: r.status, body: isObj ? j : {} };
       });
     });
   }
+
+  // Focus. A render rebuilds the box, and a button disabled while its request runs loses focus; either
+  // drops keyboard focus to the page. focusInPortal says the last focus was inside the portal, so focus
+  // is put back only then (never on page load). regainFocus gives focus back to a control; refocus, after
+  // a render, picks the control with the same data-k, else the new view's note or heading (data-lead, so
+  // a screen reader reads it), else its first field, else its first button.
+  var focusInPortal = false;
+  function focusDropped() {
+    var a = document.activeElement;
+    return focusInPortal && (!a || a === document.body);
+  }
+  function regainFocus(n) {
+    if (focusDropped() && n.isConnected && !n.disabled) n.focus();
+  }
+  function refocus(box, k) {
+    var t = null;
+    if (k) Array.prototype.forEach.call(box.querySelectorAll("[data-k]"), function (n) {
+      if (!t && n.getAttribute("data-k") === k) t = n;
+    });
+    if (!t) {
+      t = box.querySelector("[data-lead]");
+      if (t) t.tabIndex = -1;
+    }
+    if (!t) t = box.querySelector("input, textarea") || box.querySelector("button");
+    if (t) t.focus();
+  }
+  function lead(n) { n.setAttribute("data-lead", ""); return n; }
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -122,7 +157,7 @@
       btn.disabled = true;
       Promise.resolve(onSubmit(f, btn))
         .catch(function () { formErr(f, "Something went wrong \u2014 try again or call 773-857-2290."); })
-        .then(function () { btn.disabled = false; });
+        .then(function () { btn.disabled = false; regainFocus(btn); });
     });
     return f;
   }
@@ -135,13 +170,14 @@
       var b = el("button", "bk-pill", v[1]);
       b.type = "button";
       b.setAttribute("aria-pressed", state.view === v[0] ? "true" : "false");
+      b.setAttribute("data-k", "v:" + v[0]);
       b.addEventListener("click", function () { state.view = v[0]; render(root); });
       switcher.appendChild(b);
     });
     box.appendChild(switcher);
 
     if (state.view === "register") {
-      box.appendChild(el("p", "bk-note", "Your account is created on the practice's own system. Your records attach once your email is verified and matches our chart for you \u2014 nothing clinical is shown before that."));
+      box.appendChild(lead(el("p", "bk-note", "Your account is created on the practice's own system. Your records attach once your email is verified and matches our chart for you \u2014 nothing clinical is shown before that.")));
       box.appendChild(buildForm([
         field("First name", "firstName", "text", "given-name"),
         field("Last name", "lastName", "text", "family-name"),
@@ -168,7 +204,7 @@
         });
       }));
     } else if (state.view === "verify") {
-      box.appendChild(el("p", "bk-note", state.notice || "Enter the 6-digit code from your email."));
+      box.appendChild(lead(el("p", "bk-note", state.notice || "Enter the 6-digit code from your email.")));
       var vf = buildForm([
         field("Email", "email", "email", "email"),
         field("6-digit code", "code", "text", "one-time-code")
@@ -183,16 +219,17 @@
       box.appendChild(vf);
       box.appendChild(linkRow(root, [["signin", "Back to sign in"]]));
     } else if (state.view === "forgot") {
-      box.appendChild(el("p", "bk-note", "Enter your email \u2014 if it has an account, a reset code is sent to it."));
+      box.appendChild(lead(el("p", "bk-note", "Enter your email \u2014 if it has an account, a reset code is sent to it.")));
       box.appendChild(buildForm([field("Email", "email", "email", "email")], "Send reset code", function (f) {
         return api("/forgot", "POST", { email: f.email.value.trim() }).then(function (r) {
+          if (!r.ok) return formErr(f, r.body.error || "Could not send a reset code \u2014 try again or call 773-857-2290.");
           state.email = f.email.value.trim();
           state.view = "reset"; state.notice = r.body.message; render(root);
         });
       }, true));
       box.appendChild(linkRow(root, [["signin", "Back to sign in"]]));
     } else if (state.view === "reset") {
-      box.appendChild(el("p", "bk-note", state.notice || "Enter the code and a new password."));
+      box.appendChild(lead(el("p", "bk-note", state.notice || "Enter the code and a new password.")));
       var rf = buildForm([
         field("Email", "email", "email", "email"),
         field("Reset code", "code", "text", "one-time-code"),
@@ -207,7 +244,7 @@
       rf.email.value = state.email || "";
       box.appendChild(rf);
     } else { // signin
-      if (state.notice) box.appendChild(el("p", "bk-note", state.notice));
+      if (state.notice) box.appendChild(lead(el("p", "bk-note", state.notice)));
       box.appendChild(buildForm([
         field("Email", "email", "email", "email"),
         field("Password", "password", "password", "current-password")
@@ -216,7 +253,7 @@
           .then(function (r) {
             if (!r.ok) return formErr(f, r.body.error || "Sign-in failed");
             state.notice = null;
-            return loadMe(root);
+            return loadMe(root, true);
           });
       }));
       box.appendChild(linkRow(root, [["forgot", "Forgot password?"], ["verify", "Have a verification code?"]]));
@@ -229,6 +266,7 @@
     links.forEach(function (v) {
       var a = el("a", null, v[1]);
       a.href = "#";
+      a.setAttribute("data-k", "l:" + v[0]);
       a.addEventListener("click", function (e) { e.preventDefault(); state.view = v[0]; render(root); });
       p.appendChild(a);
     });
@@ -316,6 +354,7 @@
         return recordPayment(h.paymentIntentId, Number(body.amountCents) || h.cents, root);
       }).catch(function () {
         b.disabled = false;
+        regainFocus(b);
         st.textContent = " Still not recorded \u2014 try again in a moment, or call 773-857-2290.";
       });
     });
@@ -347,7 +386,7 @@
   function renderApp(root) {
     var wrap = el("div", "pt-app");
     var head = el("div", "pt-head");
-    head.appendChild(el("p", "pt-hello", "Signed in as " + state.me.account.firstName + " " + state.me.account.lastName));
+    head.appendChild(lead(el("p", "pt-hello", "Signed in as " + state.me.account.firstName + " " + state.me.account.lastName)));
     var out = el("button", "bk-navbtn", "Sign out");
     out.type = "button";
     out.addEventListener("click", function () {
@@ -359,6 +398,7 @@
       api("/logout", "POST").then(function (r) { return r.ok || r.status === 401 ? "done" : "error"; }, function () { return "unreachable"; }).then(function (res) {
         if (res === "done") { state.me = null; state.view = "signin"; state.notice = null; render(root); return; }
         out.disabled = false;
+        regainFocus(out);
         // A tab click meanwhile replaces the header: write the note into
         // whichever app wrapper is live, not into a detached one.
         var live = root.contains(wrap) ? wrap : (root.querySelector(".pt-app") || wrap);
@@ -386,6 +426,7 @@
       var b = el("button", "bk-pill", t[1] + (t[0] === "messages" && state.me.unreadMessages ? " (" + state.me.unreadMessages + ")" : ""));
       b.type = "button";
       b.setAttribute("aria-pressed", state.tab === t[0] ? "true" : "false");
+      b.setAttribute("data-k", "tab:" + t[0]);
       b.addEventListener("click", function () { state.tab = t[0]; render(root); });
       tabs.appendChild(b);
     });
@@ -457,7 +498,7 @@
     var btn = el("button", "btn btn-solid", "Send");
     btn.type = "submit";
     form.appendChild(btn);
-    var err = el("p", "bk-error"); err.hidden = true; form.appendChild(err);
+    var err = el("p", "bk-error"); err.setAttribute("role", "alert"); err.hidden = true; form.appendChild(err);
     body.appendChild(form);
 
     function load() {
@@ -487,10 +528,12 @@
       api("/messages", "POST", { body: ta.value.trim() }).then(function (r) {
         if (sessionGone(r, root)) return;
         btn.disabled = false;
+        regainFocus(ta);
         if (!r.ok) { err.textContent = (r.body && r.body.error) || "Could not send"; err.hidden = false; return; }
         err.hidden = true; ta.value = ""; load();
       }).catch(function () {
         btn.disabled = false;
+        regainFocus(ta);
         err.textContent = "Could not send \u2014 try again or call 773-857-2290."; err.hidden = false;
       });
     });
@@ -556,7 +599,7 @@
       });
 
       function section(title, rows, map) {
-        body.appendChild(el("h3", "pt-h3", title));
+        body.appendChild(el("h2", "pt-h3", title));
         rows = Array.isArray(rows) ? rows.filter(function (x) { return x && typeof x === "object"; }) : [];
         if (!rows.length) { body.appendChild(el("p", "bk-note", "None on file.")); return; }
         var list = el("div", "pt-list");
@@ -579,7 +622,7 @@
   // unavailable so it no longer says "Pay below".
   function payBox(balanceCents, key, root, cardNote) {
     var box = el("div", "pt-pay");
-    box.appendChild(el("h3", "pt-h3", "Pay online"));
+    box.appendChild(el("h2", "pt-h3", "Pay online"));
     var f = el("form", "bk-form");
     // At most the balance: a slipped decimal point (12345.00 for $123.45)
     // must not become a $12,345 charge, which the API would accept.
@@ -600,7 +643,7 @@
     actions.appendChild(el("span", "bk-note", "Card handled by the payment network in your browser \u2014 the practice never sees the number."));
     f.appendChild(actions);
     var note = el("p", "bk-note pt-paynote"); note.hidden = true; note.style.gridColumn = "1 / -1"; f.appendChild(note);
-    var err = el("p", "bk-error"); err.hidden = true; f.appendChild(err);
+    var err = el("p", "bk-error"); err.setAttribute("role", "alert"); err.hidden = true; f.appendChild(err);
     box.appendChild(f);
 
     var stripeObj, cardEl;
@@ -676,6 +719,7 @@
         } else {
           if (!msg || ex instanceof TypeError) msg = "The payment could not be completed right now \u2014 call 773-857-2290 before trying again.";
           btn.disabled = false;
+          regainFocus(btn);
         }
         err.textContent = msg; err.hidden = false;
       });
@@ -740,7 +784,7 @@
         if (sessionGone(v, root)) return;
         var visits = v.ok && v.body && Array.isArray(v.body.visits) ? v.body.visits.filter(function (x) { return x && typeof x === "object"; }) : [];
         if (!visits.length) return;
-        body.appendChild(el("h3", "pt-h3", "Visit history"));
+        body.appendChild(el("h2", "pt-h3", "Visit history"));
         var vl = el("div", "pt-list");
         visits.forEach(function (vi) {
           var row = el("div", "pt-row");
@@ -756,7 +800,7 @@
   }
 
   function tabAccount(body, root) {
-    body.appendChild(el("h3", "pt-h3", "How we may contact you"));
+    body.appendChild(el("h2", "pt-h3", "How we may contact you"));
     var prefs = el("form", "pt-prefs");
     var defs = [["smsReminders", "Text me appointment reminders and confirmations"],
                 ["smsMarketing", "Occasional offers and news by text"],
@@ -769,27 +813,38 @@
     });
     var saveBtn = el("button", "btn btn-solid", "Save preferences"); saveBtn.type = "submit";
     prefs.appendChild(saveBtn);
-    var pmsg = el("p", "bk-note", ""); prefs.appendChild(pmsg);
+    var pmsg = el("p", "bk-note", ""); pmsg.setAttribute("role", "status"); prefs.appendChild(pmsg);
     body.appendChild(prefs);
     var PREFS_LOAD_TEXT = "Your saved preferences could not be loaded right now \u2014 reload the page before making changes.";
+    // The boxes and the Save button stay disabled until the saved choices have loaded, so a save can
+    // never send unticked boxes that only mean "not loaded yet" (that would turn reminder texts off).
+    function setPrefsEnabled(on) {
+      defs.forEach(function (d) { prefs[d[0]].disabled = !on; });
+      saveBtn.disabled = !on;
+    }
+    var loaded = false;
+    setPrefsEnabled(false);
     api("/preferences").then(function (r) {
       if (sessionGone(r, root)) return;
       if (!r.ok || !r.body || typeof r.body !== "object" || Array.isArray(r.body)) { pmsg.textContent = PREFS_LOAD_TEXT; return; }
       defs.forEach(function (d) { prefs[d[0]].checked = !!r.body[d[0]]; });
+      loaded = true;
+      setPrefsEnabled(true);
     }).catch(function () {
       pmsg.textContent = PREFS_LOAD_TEXT;
     });
     prefs.addEventListener("submit", function (e) {
       e.preventDefault();
+      if (!loaded) return; // nothing to save until the saved choices are on screen
       if (DEMO) { pmsg.textContent = "Design preview \u2014 preferences save on the deployed site."; return; }
       saveBtn.disabled = true;
       api("/preferences", "PUT", { smsReminders: prefs.smsReminders.checked, smsMarketing: prefs.smsMarketing.checked, emailMarketing: prefs.emailMarketing.checked })
         .then(function (r) { if (sessionGone(r, root)) return; pmsg.textContent = r.ok ? "Saved." : ((r.body && r.body.error) || "Could not save"); })
         .catch(function () { pmsg.textContent = "Could not save \u2014 try again or call 773-857-2290."; })
-        .then(function () { saveBtn.disabled = false; });
+        .then(function () { saveBtn.disabled = false; regainFocus(saveBtn); });
     });
 
-    body.appendChild(el("h3", "pt-h3", "Change password"));
+    body.appendChild(el("h2", "pt-h3", "Change password"));
     body.appendChild(buildForm([
       field("Current password", "currentPassword", "password", "current-password"),
       field("New password (8+ characters)", "newPassword", "password", "new-password")
@@ -800,12 +855,15 @@
           if (r.ok) { f.reset(); f.querySelector(".bk-error").hidden = false; f.querySelector(".bk-error").textContent = "Password changed. Other signed-in devices were signed out."; }
         });
     }));
-    body.appendChild(el("h3", "pt-h3", "Your data"));
+    body.appendChild(el("h2", "pt-h3", "Your data"));
     body.appendChild(el("p", "bk-note", "Your records live on the practice's own systems and follow the practice's retention rules. To request a copy or deletion, send us a message from the Messages tab or call 773-857-2290 \u2014 the records-release form on the Forms page moves records wherever you need them."));
   }
 
   // ---------------- boot ----------------
-  function loadMe(root) {
+  // The session check. Signed in: the portal opens. Not signed in: the form already on screen is left
+  // as it is, so nothing typed into it meanwhile is lost; only right after a sign-in does a failed check
+  // redraw it, with a note saying why the portal did not open.
+  function loadMe(root, afterLogin) {
     return api("/me").then(function (r) {
       if (r.ok) {
         state.me = r.body; state.view = "app";
@@ -816,6 +874,16 @@
         if (h && !state.payHold && r.body && r.body.account && h.accountId === r.body.account.id) { h.failed = true; state.payHold = h; }
       }
       else if (state.view === "app") { state.view = "signin"; }
+      else if (afterLogin) {
+        state.view = "signin";
+        state.notice = r.status === 401
+          ? "You signed in, but this browser did not keep the session. Allow cookies for this site and try again, or call 773-857-2290."
+          : "The portal is briefly unavailable \u2014 try again in a moment or call 773-857-2290.";
+      }
+      // On page load, a reply that is not the portal's own (a parked or proxy page answering for the
+      // API) means sign-in cannot work either, so the "briefly unavailable" card shows instead of the form.
+      else if (r.unreadable) { state.offline = true; }
+      else return;
       render(root);
     }).catch(function () {
       state.offline = true;
@@ -825,14 +893,21 @@
 
   function render(root) {
     var box = root.querySelector(".pt-box") || root.appendChild(el("div", "pt-box"));
+    var a = document.activeElement;
+    var k = a && a !== document.body && box.contains(a) ? a.getAttribute("data-k") : null;
     box.innerHTML = "";
+    fill(root, box);
+    if (focusDropped()) refocus(box, k);
+  }
+
+  function fill(root, box) {
     if (DEMO) box.appendChild(el("p", "pt-banner", "Design preview \u2014 the live portal signs in against the practice's own service on the deployed site."));
     // The hold note sits above whichever view is shown (every tab, and the
     // sign-in form if the session ends meanwhile) until the record lands.
     if (state.payHold && !DEMO) box.appendChild(payHoldNote(root));
     if (state.offline && !DEMO) {
       var c = el("div", "bk-confirm bk-offline");
-      c.appendChild(el("h3", null, "The portal is briefly unavailable"));
+      c.appendChild(lead(el("h2", null, "The portal is briefly unavailable")));
       c.appendChild(el("p", null, "Call 773-857-2290 and a person will help directly."));
       box.appendChild(c);
       return;
@@ -840,11 +915,19 @@
     box.appendChild(state.view === "app" && state.me ? renderApp(root) : renderAuth(root));
   }
 
+  var focusWatched = false;
   function init() {
     var root = document.getElementById("pt-root");
     if (!root) return;
     root.innerHTML = "";
     root.className = "pt-root";
+    if (!focusWatched) {
+      focusWatched = true;
+      document.addEventListener("focusin", function (e) {
+        var r = document.getElementById("pt-root");
+        focusInPortal = !!r && r.contains(e.target);
+      });
+    }
     state = { view: "signin", tab: "overview", me: null, email: "", paidCents: 0, payHold: null };
     if (DEMO) { render(root); return; }
     render(root);
