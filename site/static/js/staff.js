@@ -1,4 +1,4 @@
-/* The Teeth Boutique - staff console (replaces the vendor desktop app).
+/* The Teeth Boutique - staff console.
    Talks to the practice's own API with the staff token; nothing here is
    public - the page is noindex and the token gates every call. */
 (function () {
@@ -162,7 +162,7 @@
   function renderLogin(root, msg) {
     var box = el("div", "pt-auth");
     if (DEMO) note(box, "Design preview \u2014 the live console signs in against the practice's own service on the deployed site.", "pt-banner");
-    note(box, "Enter the staff access token (the ADMIN_API_TOKEN configured on the server). It stays in this browser tab only.");
+    note(box, "Enter the staff access token. It stays in this browser tab only.");
     var f = el("form", "bk-form");
     var l = el("label", "bk-wide", "Staff token"); var i = input("token", "", "password"); i.required = true; l.appendChild(i); f.appendChild(l);
     var a = el("div", "bk-actions"); var s = el("button", "btn btn-solid", "Open console"); s.type = "submit"; a.appendChild(s); f.appendChild(a);
@@ -177,7 +177,7 @@
         if (gen !== state.gen) return; // another submit already opened the console, or the view changed
         if (!r.ok) {
           state.token = null;
-          // 503 is the server saying ADMIN_API_TOKEN is unset: its text is the one worth showing.
+          // A 503 means the server has no staff token set up: its text is the one worth showing.
           err.textContent = r.status === 0 ? NET_ERR : r.status === 401 ? "That token was not accepted." : (r.status === 503 || r.unreadable) ? r.error : "The service returned an error (" + r.status + ").";
           err.hidden = false; return;
         }

@@ -405,9 +405,8 @@
     out.addEventListener("click", function () {
       out.disabled = true;
       // 200, or 401 for a session that is already gone, means the session is
-      // over. A 5xx means the server never revoked it (requirePatient fails
-      // before the revoke and before clearCookie), so that is a failure just
-      // like an unreachable API: the patient stays signed in and is told.
+      // over. A 5xx means the server did not end it, so that is a failure
+      // just like an unreachable API: the patient stays signed in and is told.
       api("/logout", "POST").then(function (r) { return r.ok || r.status === 401 ? "done" : "error"; }, function () { return "unreachable"; }).then(function (res) {
         if (res === "done") { state.me = null; state.view = "signin"; state.notice = null; render(root); return; }
         out.disabled = false;
@@ -571,7 +570,7 @@
       done();
       if (sessionGone(r, root)) return;
       if (!r.ok) {
-        // Only 409 is the "not linked yet" case (requireLinked); anything else
+        // Only 409 is the "not linked yet" case; anything else
         // is an outage or an expired session, never a linking problem.
         var eb = r.body || {};
         body.appendChild(el("p", "bk-note", r.status === 409
