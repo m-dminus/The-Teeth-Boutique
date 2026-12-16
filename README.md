@@ -87,8 +87,34 @@ To go back to the old site: switch the nameservers at GoDaddy back to `ns1.pbhsd
 
 ## Checks before launch
 
-Serve `site/` with any static file server and browse it. Results on 2026-12-14, after the Notice of Privacy
-Practices page was added:
+Serve `site/` with any static file server and browse it. Results on 2026-12-16, after the accessibility,
+printing, script and wording fixes:
+
+- 5,216 internal references in all 154 HTML files resolve, links to a section of a page included; 0 broken. This
+  counts every same-site `href`, `src`, `srcset`, form `action`, `og:url`, `og:image` and redirect target, so it
+  is not comparable with the earlier counts below. All 65 redirect pages land on their `tools/redirects.csv`
+  target, the 87 `sitemap.xml` URLs are all real pages, and all 89 pages carry the footer link to the notice
+  exactly once. No page, stylesheet or script contains a non-ASCII character.
+- All 89 pages at 390 px and 1280 px in Chromium: 0 horizontal overflow, 0 script errors, 0 failed requests and
+  0 axe-core 4.10.3 violations of any impact, skipped heading levels included. With the phone menu open (home
+  page and Dental Implants): 0 violations.
+- Fade-in: none of the 393 fade-in blocks stays invisible after scrolling, with `main.js` blocked, with `main.js`
+  throwing an error, with `main.js` arriving 6 s late, with JavaScript off, or with reduced motion.
+- Keyboard: 11,758 focus stops on all 89 pages at 390 px and 1280 px, Tab and Shift+Tab; none sits under the
+  sticky header, including the first Tab after the skip link. The phone menu on all 89 pages: focus moves to the
+  close button and stays in the menu, the page behind it is hidden from screen readers, and Escape or the close
+  button returns focus to the menu button.
+- Printing at 1280 px and 390 px, straight after the page loads: every printout has all of the page's own text,
+  closed FAQ answers included (79,887 words over 178 printouts, the same as with every block and answer opened
+  first). No site text prints below 4.5:1 contrast on white; the only light text is "Open in Maps" inside the
+  embedded Google map on `/contact/`.
+- Phone numbers: 0 split across lines on all 89 pages at 320, 360, 390, 414, 768, 1024 and 1280 px, and 0 in the
+  messages the booking and portal scripts write (`/book/` and `/portal/` at six widths).
+- With the API failing in six ways (no connection, 500 with JSON, 500 with an HTML page, 200 with broken JSON, 200
+  with an HTML page, a 20 s delay): 126 cases (booking 12, portal 72, staff console 42), 0 script errors. Booking
+  shows 773-857-2290 in every case.
+
+Earlier results on 2026-12-14, after the Notice of Privacy Practices page was added:
 
 - The notice on the page matches pages 4 and 5 of the office's patient packet word for word (464 words, compared
   by script), apart from the HHS web address noted above. The printable PDF's two pages equal the packet's.
