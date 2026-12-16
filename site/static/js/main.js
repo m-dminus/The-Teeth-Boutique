@@ -16,6 +16,15 @@
   }
   document.documentElement.classList.add('rv-ready');
 
+  // Printing. Browsers print a closed <details> as its question alone, so every closed answer is opened
+  // for the printout and closed again afterwards.
+  window.addEventListener('beforeprint', function () {
+    document.querySelectorAll('details:not([open])').forEach(function (d) { d.setAttribute('data-print-open', ''); d.open = true; });
+  });
+  window.addEventListener('afterprint', function () {
+    document.querySelectorAll('details[data-print-open]').forEach(function (d) { d.open = false; d.removeAttribute('data-print-open'); });
+  });
+
   // Mobile menu. Open, it covers the whole page, so the page behind it is made inert (it takes no
   // focus and screen readers skip it), focus moves to the close button, and when the menu closes
   // focus goes back to the menu button.

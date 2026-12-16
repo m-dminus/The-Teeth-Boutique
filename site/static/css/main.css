@@ -205,7 +205,7 @@ a.card:hover{border-color:var(--navy);transform:translateY(-3px);color:inherit}
 .band-navy .idx .i-num,.cta-band .idx .i-num{color:var(--brass-bright)}
 .idx .i-name{font-family:var(--serif);font-size:clamp(1.2rem,2vw,1.5rem);font-weight:500}
 .idx .i-tag{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:var(--navy-soft)}
-@media(max-width:620px){.idx li a{grid-template-columns:2.4rem 1fr}.idx .i-tag{display:none}}
+@media(max-width:620px){.idx li a{grid-template-columns:2.4rem 1fr}.idx .i-tag{display:none}.idx .i-tag.i-tag-keep{display:block;grid-column:2;margin-top:-.8rem}}
 
 /* ---------- two-column feature ---------- */
 .feature{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,5vw,4.5rem);align-items:center}
@@ -306,6 +306,17 @@ a.card:hover{border-color:var(--navy);transform:translateY(-3px);color:inherit}
 @keyframes rv-show{to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;animation:none}}
 @media print{.rv{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}}
+/* Printing drops background colours, so light text that sits on navy on screen is printed black, buttons
+   are outlined, and the menu button, skip link and ivory footer logo are left out. A PDF link prints
+   with its address, so a paper copy still says where to find the form. */
+@media print{
+.skip,.nav-toggle,.mobile-menu,.f-logo{display:none!important}
+.topbar,.band-navy,.cta-band,.footer,.btn,.btn-book,.bk-pill,.bk-day,.bk-confirm-mark,.pt-msg-patient{background:none!important}
+.topbar,.topbar *,.band-navy,.band-navy *,.cta-band,.cta-band *,.footer,.footer *,.btn,.btn-book,.bk-pill,.bk-day,.bk-confirm-mark,.pt-msg-patient{color:#000!important;opacity:1!important}
+.btn,.btn-book{border:1px solid #000!important}
+.bk-pill[aria-pressed="true"],.bk-day[aria-pressed="true"]{outline:2px solid #000}
+main a[href$=".pdf"]::after{content:" (www.theteethboutique.com" attr(href) ")";font-size:.85em;text-transform:none;letter-spacing:0}
+}
 
 /* ---------- utility ---------- */
 .center{text-align:center}
@@ -385,6 +396,7 @@ table.tbl th{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;colo
 .pt-row-label{font:600 .74rem/1.6 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--navy-soft);min-width:11em}
 .pt-row-main{flex:1}
 .pt-row-side{white-space:nowrap;color:var(--body-c)}
+.nowrap{white-space:nowrap}
 .pt-tag{font:600 .68rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:.35em .7em;border:1px solid var(--hairline);border-radius:999px;color:var(--navy-soft);align-self:center}
 .pt-tag-confirmed{border-color:var(--navy);color:var(--navy)}
 .pt-tag-requested{border-color:var(--brass);color:var(--brass)}
