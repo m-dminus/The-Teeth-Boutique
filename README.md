@@ -13,9 +13,14 @@ steps under "Going live" are done.
 | `tools/make_redirect_pages.py` | Regenerates the redirect pages from `tools/redirects.csv`. Run it from the repository root after changing the list. |
 | `.github/workflows/pages.yml` | On every push to `main`, or from the Actions tab on `main`, copies `site/` to the `gh-pages` branch. GitHub Pages serves that branch. Never edit `gh-pages` by hand: each publish replaces it. The workflow's green check only means the branch was pushed; the run named "pages build and deployment" that follows it is the one that puts the site live, so check that one too. The workflow refuses to publish if `site/CNAME`, `site/.nojekyll` or `site/index.html` is missing. |
 
-The site's source kit (the page copy, the Jinja template, the build script and the Node/PostgreSQL backend)
-lives in the private repository `TheTeethBoutique/TB-Site`. Rebuild there, then copy `dist/` over `site/`
-here and run `tools/make_redirect_pages.py` again.
+Edit `site/` directly: it is the only up-to-date copy of the website. The source kit the site was first built
+from (the page copy, the Jinja template, the build script and the Node/PostgreSQL backend) is in the private
+repository `TheTeethBoutique/TB-Site`, in `sep 19 2026/TB-Site-Source-Code/TB Site Source/`, and has not
+changed since 2026-09-19. None of the changes made here since then were carried back to it: all 89 of its
+pages, its stylesheet and all four of its scripts differ from `site/`, and none of its pages links to the
+Notice of Privacy Practices. Do not rebuild the site from the kit and copy the result over `site/`: that
+would undo all of those changes. The kit's `server/` folder is still the reference for the backend of online
+booking, the patient portal and the staff console.
 
 ## What works without the backend
 
