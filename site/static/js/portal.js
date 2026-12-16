@@ -93,10 +93,23 @@
   }
   function lead(n) { n.setAttribute("data-lead", ""); return n; }
 
+  // Text the script writes goes through setText, so a phone number in it stays on one line
+  // (span.nowrap, as in the pages themselves). Text without a number is set as before.
+  function setText(n, text) {
+    var parts = String(text).split(/(\d{3}-\d{3}-\d{4})/);
+    if (parts.length === 1) { n.textContent = parts[0]; return; }
+    var f = document.createDocumentFragment();
+    parts.forEach(function (p, i) {
+      if (i % 2) { var s = document.createElement("span"); s.className = "nowrap"; s.textContent = p; f.appendChild(s); }
+      else if (p) f.appendChild(document.createTextNode(p));
+    });
+    n.textContent = "";
+    n.appendChild(f);
+  }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
+    if (text != null) setText(n, text);
     return n;
   }
   function money(cents) {
@@ -137,7 +150,7 @@
   }
   function formErr(form, msg) {
     var e = form.querySelector(".bk-error");
-    e.textContent = msg || "";
+    setText(e, msg || "");
     e.hidden = !msg;
   }
   function buildForm(fields, submitLabel, onSubmit, wideAll) {
@@ -324,7 +337,7 @@
     var box = root.querySelector(".pt-box");
     if (!box || !state.payHold) return;
     var note = box.querySelector(".pt-payhold");
-    if (note) { note.querySelector(".pt-payhold-text").textContent = holdText(); return; }
+    if (note) { setText(note.querySelector(".pt-payhold-text"), holdText()); return; }
     box.insertBefore(payHoldNote(root), box.firstChild);
   }
   function payHoldNote(root) {
@@ -355,7 +368,7 @@
       }).catch(function () {
         b.disabled = false;
         regainFocus(b);
-        st.textContent = " Still not recorded \u2014 try again in a moment, or call 773-857-2290.";
+        setText(st, " Still not recorded \u2014 try again in a moment, or call 773-857-2290.");
       });
     });
     wrap.appendChild(b); wrap.appendChild(st);
@@ -529,12 +542,12 @@
         if (sessionGone(r, root)) return;
         btn.disabled = false;
         regainFocus(ta);
-        if (!r.ok) { err.textContent = (r.body && r.body.error) || "Could not send"; err.hidden = false; return; }
+        if (!r.ok) { setText(err, (r.body && r.body.error) || "Could not send"); err.hidden = false; return; }
         err.hidden = true; ta.value = ""; load();
       }).catch(function () {
         btn.disabled = false;
         regainFocus(ta);
-        err.textContent = "Could not send \u2014 try again or call 773-857-2290."; err.hidden = false;
+        setText(err, "Could not send \u2014 try again or call 773-857-2290."); err.hidden = false;
       });
     });
     load();
@@ -651,7 +664,7 @@
       stripeObj = null; cardEl = null;
       f.hidden = true;
       f.style.display = "none"; // .bk-form sets display:grid, which would beat [hidden]
-      if (cardNote) cardNote.textContent = PAY_OFFLINE_TEXT;
+      if (cardNote) setText(cardNote, PAY_OFFLINE_TEXT);
       box.appendChild(el("p", "bk-note", "Online payment is unavailable right now. " + PAY_OFFLINE_TEXT));
     }
     loadStripe(function (ok) {
@@ -721,7 +734,7 @@
           btn.disabled = false;
           regainFocus(btn);
         }
-        err.textContent = msg; err.hidden = false;
+        setText(err, msg); err.hidden = false;
       });
     });
     return box;
@@ -839,8 +852,8 @@
       if (DEMO) { pmsg.textContent = "Design preview \u2014 preferences save on the deployed site."; return; }
       saveBtn.disabled = true;
       api("/preferences", "PUT", { smsReminders: prefs.smsReminders.checked, smsMarketing: prefs.smsMarketing.checked, emailMarketing: prefs.emailMarketing.checked })
-        .then(function (r) { if (sessionGone(r, root)) return; pmsg.textContent = r.ok ? "Saved." : ((r.body && r.body.error) || "Could not save"); })
-        .catch(function () { pmsg.textContent = "Could not save \u2014 try again or call 773-857-2290."; })
+        .then(function (r) { if (sessionGone(r, root)) return; setText(pmsg, r.ok ? "Saved." : ((r.body && r.body.error) || "Could not save")); })
+        .catch(function () { setText(pmsg, "Could not save \u2014 try again or call 773-857-2290."); })
         .then(function () { saveBtn.disabled = false; regainFocus(saveBtn); });
     });
 

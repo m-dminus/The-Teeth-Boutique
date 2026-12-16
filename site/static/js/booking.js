@@ -125,10 +125,23 @@
   }
 
   // ---------- rendering ----------
+  // Text the script writes goes through setText, so a phone number in it stays on one line
+  // (span.nowrap, as in the pages themselves). Text without a number is set as before.
+  function setText(n, text) {
+    var parts = String(text).split(/(\d{3}-\d{3}-\d{4})/);
+    if (parts.length === 1) { n.textContent = parts[0]; return; }
+    var f = document.createDocumentFragment();
+    parts.forEach(function (p, i) {
+      if (i % 2) { var s = document.createElement("span"); s.className = "nowrap"; s.textContent = p; f.appendChild(s); }
+      else if (p) f.appendChild(document.createTextNode(p));
+    });
+    n.textContent = "";
+    n.appendChild(f);
+  }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
+    if (text != null) setText(n, text);
     return n;
   }
 
@@ -385,7 +398,7 @@
         }
       })
       .catch(function () {
-        err.textContent = "Something went wrong on our end. Call 773-857-2290 and we\u2019ll book you by phone.";
+        setText(err, "Something went wrong on our end. Call 773-857-2290 and we\u2019ll book you by phone.");
         err.hidden = false;
         btn.disabled = false; btn.textContent = "Hold this time";
         // Disabling the focused button sent focus to the page; give it back.
