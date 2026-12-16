@@ -1,4 +1,4 @@
-/* The Teeth Boutique - staff console (replaces the vendor desktop app).
+/* The Teeth Boutique - staff console.
    Talks to the practice's own API with the staff token; nothing here is
    public - the page is noindex and the token gates every call. */
 (function () {
@@ -10,6 +10,7 @@
   var TABS = [["today", "Today"], ["inbox", "Inbox"], ["contacts", "Contacts"], ["accounts", "Portal accounts"],
               ["campaigns", "Campaigns"], ["log", "Message log"]];
   var NET_ERR = "Could not reach the service \u2014 check the connection and try again.";
+  var BAD_REPLY = "The service sent a reply the console could not read \u2014 try again in a moment.";
   var SIGNED_OUT = "The staff token was not accepted \u2014 sign in again.";
   // gen counts renders so a load started on a previous tab cannot post its
   // error into the current one. errBox is the error line at the top of the
@@ -101,8 +102,15 @@
         body: body ? JSON.stringify(body) : undefined
       });
     }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!j || typeof j !== "object") j = {};
+      return r.text().catch(function () { return ""; }).then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) { j = null; }
+        if (!j || typeof j !== "object" || Array.isArray(j)) {
+          // A 2xx that is not a JSON object (a proxy or parked page answering for the API) is a failure,
+          // so it can never open the console with a wrong token or show an empty list as real.
+          if (r.ok) return { ok: false, status: r.status, body: {}, error: BAD_REPLY, unreadable: true };
+          j = {};
+        }
         return { ok: r.ok, status: r.status, body: j, error: r.ok ? null : httpErr(r.status, j) };
       });
     }, function () {
@@ -154,11 +162,11 @@
   function renderLogin(root, msg) {
     var box = el("div", "pt-auth");
     if (DEMO) note(box, "Design preview \u2014 the live console signs in against the practice's own service on the deployed site.", "pt-banner");
-    note(box, "Enter the staff access token (the ADMIN_API_TOKEN configured on the server). It stays in this browser tab only.");
+    note(box, "Enter the staff access token. It stays in this browser tab only.");
     var f = el("form", "bk-form");
     var l = el("label", "bk-wide", "Staff token"); var i = input("token", "", "password"); i.required = true; l.appendChild(i); f.appendChild(l);
     var a = el("div", "bk-actions"); var s = el("button", "btn btn-solid", "Open console"); s.type = "submit"; a.appendChild(s); f.appendChild(a);
-    var err = el("p", "bk-error"); err.hidden = !msg; err.textContent = msg || ""; f.appendChild(err);
+    var err = el("p", "bk-error"); err.setAttribute("role", "alert"); err.hidden = !msg; err.textContent = msg || ""; f.appendChild(err);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       if (DEMO) { err.textContent = "Design preview \u2014 no live service in this file."; err.hidden = false; return; }
@@ -169,8 +177,8 @@
         if (gen !== state.gen) return; // another submit already opened the console, or the view changed
         if (!r.ok) {
           state.token = null;
-          // 503 is the server saying ADMIN_API_TOKEN is unset: its text is the one worth showing.
-          err.textContent = r.status === 0 ? NET_ERR : r.status === 401 ? "That token was not accepted." : r.status === 503 ? r.error : "The service returned an error (" + r.status + ").";
+          // A 503 means the server has no staff token set up: its text is the one worth showing.
+          err.textContent = r.status === 0 ? NET_ERR : r.status === 401 ? "That token was not accepted." : (r.status === 503 || r.unreadable) ? r.error : "The service returned an error (" + r.status + ").";
           err.hidden = false; return;
         }
         state.token = tok;
@@ -225,7 +233,7 @@
       grid.appendChild(stat("Contacts", ct.total || 0, (ct.sms_marketing || 0) + " text marketing \u00b7 " + (ct.email_marketing || 0) + " email \u00b7 " + (ct.recall_due || 0) + " recall due"));
     });
 
-    body.appendChild(el("h3", "pt-h3", "The book \u2014 next 7 days"));
+    body.appendChild(el("h2", "pt-h3", "The book \u2014 next 7 days"));
     var list = el("div", "pt-list"); body.appendChild(list);
     var today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
     var to = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
@@ -246,7 +254,7 @@
       });
     });
 
-    body.appendChild(el("h3", "pt-h3", "Block time (lunch, lab, PMS-side booking)"));
+    body.appendChild(el("h2", "pt-h3", "Block time (lunch, lab, PMS-side booking)"));
     var bf = el("form", "bk-form");
     var s1 = el("label", null, "Starts (local)"); var si = input("startsAt", "", "datetime-local"); si.required = true; s1.appendChild(si);
     var s2 = el("label", null, "Ends (local)"); var ei = input("endsAt", "", "datetime-local"); ei.required = true; s2.appendChild(ei);
@@ -271,7 +279,7 @@
 
   // ---------------- inbox ----------------
   function tabInbox(body, root) {
-    body.appendChild(el("h3", "pt-h3", "Texts"));
+    body.appendChild(el("h2", "pt-h3", "Texts"));
     var tl = el("div", "pt-list"); body.appendChild(tl);
     api("/comms/inbox").then(function (r) {
       if (!r.ok) return note(tl, "Could not load texts.");
@@ -286,7 +294,7 @@
       });
     });
 
-    body.appendChild(el("h3", "pt-h3", "Portal messages"));
+    body.appendChild(el("h2", "pt-h3", "Portal messages"));
     var pl = el("div", "pt-list"); body.appendChild(pl);
     api("/portal/admin/messages").then(function (r) {
       if (!r.ok) return note(pl, "Could not load portal messages.");
@@ -305,7 +313,7 @@
   function replyBox(parent, phone, contactId, root) {
     var f = el("form", "pt-compose"); var ta = el("textarea"); ta.placeholder = "Text " + phone; ta.required = true; f.appendChild(ta);
     var s = el("button", "btn btn-solid", "Send text"); s.type = "submit"; f.appendChild(s);
-    var err = el("p", "bk-error"); err.hidden = true; f.appendChild(err);
+    var err = el("p", "bk-error"); err.setAttribute("role", "alert"); err.hidden = true; f.appendChild(err);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       if (s.disabled) return; s.disabled = true; // one request per click
@@ -321,7 +329,7 @@
   function portalReplyBox(parent, accountId, who, root) {
     var f = el("form", "pt-compose"); var ta = el("textarea"); ta.placeholder = "Reply to " + who; ta.required = true; f.appendChild(ta);
     var s = el("button", "btn btn-solid", "Send"); s.type = "submit"; f.appendChild(s);
-    var err = el("p", "bk-error"); err.hidden = true; f.appendChild(err);
+    var err = el("p", "bk-error"); err.setAttribute("role", "alert"); err.hidden = true; f.appendChild(err);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       if (s.disabled) return; s.disabled = true;
@@ -362,7 +370,7 @@
     sf.addEventListener("submit", function (e) { e.preventDefault(); load(); });
     load();
 
-    body.appendChild(el("h3", "pt-h3", "Add a contact (consent as given on paper or by phone)"));
+    body.appendChild(el("h2", "pt-h3", "Add a contact (consent as given on paper or by phone)"));
     var af = el("form", "bk-form");
     [["firstName", "First name"], ["lastName", "Last name"], ["phone", "Phone"], ["email", "Email"], ["lastVisitAt", "Last visit (YYYY-MM-DD)"]].forEach(function (d) {
       var l = el("label", null, d[1]); l.appendChild(input(d[0], "")); af.appendChild(l);
@@ -383,7 +391,7 @@
     });
     body.appendChild(af);
 
-    body.appendChild(el("h3", "pt-h3", "Import from a spreadsheet export"));
+    body.appendChild(el("h2", "pt-h3", "Import from a spreadsheet export"));
     note(body, "Paste CSV rows with a header line using any of: first_name, last_name, phone, email, last_visit, sms_marketing, email_marketing. Appointment-text consent is recorded for rows with a phone; marketing only where the column says yes/true/1.");
     var imf = el("form", "pt-compose"); var ta = el("textarea"); ta.placeholder = "first_name,last_name,phone,email,last_visit,sms_marketing,email_marketing"; imf.appendChild(ta);
     var ib = el("button", "btn btn-solid", "Import"); ib.type = "submit"; imf.appendChild(ib); var imsg = el("p", "bk-note"); imf.appendChild(imsg);
@@ -459,7 +467,7 @@
       });
     });
 
-    body.appendChild(el("h3", "pt-h3", "New campaign"));
+    body.appendChild(el("h2", "pt-h3", "New campaign"));
     var f = el("form", "bk-form");
     var nl = el("label", null, "Name"); var ni = input("name", "e.g. Fall whitening special"); ni.required = true; nl.appendChild(ni); f.appendChild(nl);
     var cl = el("label", null, "Channel"); var csel = el("select"); csel.name = "channel";
@@ -481,7 +489,7 @@
     });
     body.appendChild(f);
 
-    body.appendChild(el("h3", "pt-h3", "Automations"));
+    body.appendChild(el("h2", "pt-h3", "Automations"));
     note(body, "Reminders (48h and 24h, reply YES to confirm), recall texts after 6 months, and post-visit review requests run every minute on the server inside 8 am \u2013 9 pm Chicago time.");
     var jmsg = el("p", "bk-note");
     var jb = btn("Run automations now", "bk-navbtn", function () { if (jb.disabled) return; jb.disabled = true; api("/comms/jobs/run", "POST", {}).then(function (r) { jb.disabled = false; jmsg.textContent = r.ok ? JSON.stringify(r.body) : r.error; }); });

@@ -26,7 +26,7 @@
 }
 
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:6rem}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -184,7 +184,7 @@ p{margin:0 0 1.2em}
 }
 a.card:hover{border-color:var(--navy);transform:translateY(-3px);color:inherit}
 .card .c-num{font-family:var(--serif);font-style:italic;font-size:1rem;color:var(--brass);letter-spacing:.05em}
-.card h3{margin:0;font-size:1.35rem}
+.card h2,.card h3{margin:0;font-size:1.35rem}
 .card p{margin:0;font-size:.95rem;line-height:1.6}
 .card .c-more{margin-top:auto;padding-top:1rem;font-size:.74rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--brass-ink)}
 .band-navy .kicker,.cta-band .kicker,.footer .kicker,.band-navy .card .c-more,.cta-band .card .c-more{color:var(--brass-bright)}
@@ -205,7 +205,7 @@ a.card:hover{border-color:var(--navy);transform:translateY(-3px);color:inherit}
 .band-navy .idx .i-num,.cta-band .idx .i-num{color:var(--brass-bright)}
 .idx .i-name{font-family:var(--serif);font-size:clamp(1.2rem,2vw,1.5rem);font-weight:500}
 .idx .i-tag{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:var(--navy-soft)}
-@media(max-width:620px){.idx li a{grid-template-columns:2.4rem 1fr}.idx .i-tag{display:none}}
+@media(max-width:620px){.idx li a{grid-template-columns:2.4rem 1fr}.idx .i-tag{display:none}.idx .i-tag.i-tag-keep{display:block;grid-column:2;margin-top:-.8rem}}
 
 /* ---------- two-column feature ---------- */
 .feature{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,5vw,4.5rem);align-items:center}
@@ -223,7 +223,7 @@ a.card:hover{border-color:var(--navy);transform:translateY(-3px);color:inherit}
   position:absolute;left:0;top:1.3rem;
   font-family:var(--serif);font-style:italic;font-size:1.6rem;color:var(--brass)
 }
-.steps h4{margin:0 0 .3rem}
+.steps h3{font-size:1.2rem;margin:0 0 .3rem}
 .steps p{margin:0;font-size:.98rem}
 
 /* ---------- info rows (hours etc.) ---------- */
@@ -286,7 +286,7 @@ a.card:hover{border-color:var(--navy);transform:translateY(-3px);color:inherit}
 @media(max-width:620px){.footer-main{grid-template-columns:1fr}}
 .footer img.f-logo{height:52px;width:auto;margin-bottom:1.2rem}
 .footer .f-tag{font-family:var(--serif);font-style:italic;font-size:1.35rem;color:var(--brass-bright);margin:0 0 1rem}
-.footer h4{color:var(--ivory);font-family:var(--sans);font-size:.74rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;margin:0 0 1.1rem}
+.footer h2{color:var(--ivory);font-family:var(--sans);font-size:.74rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;margin:0 0 1.1rem}
 .footer ul{list-style:none;margin:0;padding:0}
 .footer li{margin-bottom:.5rem}
 .footer a{color:rgba(247,244,238,.82);text-decoration:none}
@@ -297,9 +297,26 @@ a.card:hover{border-color:var(--navy);transform:translateY(-3px);color:inherit}
 .footer-legal nav{display:flex;gap:1.4rem;flex-wrap:wrap}
 
 /* ---------- reveal ---------- */
-.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+/* main.js fades each .rv block in as it scrolls into view, and adds .rv-ready to <html> once it has
+   taken the blocks over. Without .rv-ready (main.js did not load, or stopped early) the rv-show
+   animation shows every block 2.5 s after the page appears, so no text stays invisible. */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease;animation:rv-show .6s ease 2.5s forwards}
+.rv-ready .rv{animation:none}
 .rv.in{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}}
+@keyframes rv-show{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;animation:none}}
+@media print{.rv{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}}
+/* Printing drops background colours, so light text that sits on navy on screen is printed black, buttons
+   are outlined, and the menu button, skip link and ivory footer logo are left out. A PDF link prints
+   with its address, so a paper copy still says where to find the form. */
+@media print{
+.skip,.nav-toggle,.mobile-menu,.f-logo{display:none!important}
+.topbar,.band-navy,.cta-band,.footer,.btn,.btn-book,.bk-pill,.bk-day,.bk-confirm-mark,.pt-msg-patient{background:none!important}
+.topbar,.topbar *,.band-navy,.band-navy *,.cta-band,.cta-band *,.footer,.footer *,.btn,.btn-book,.bk-pill,.bk-day,.bk-confirm-mark,.pt-msg-patient{color:#000!important;opacity:1!important}
+.btn,.btn-book{border:1px solid #000!important}
+.bk-pill[aria-pressed="true"],.bk-day[aria-pressed="true"]{outline:2px solid #000}
+main a[href$=".pdf"]::after{content:" (www.theteethboutique.com" attr(href) ")";font-size:.85em;text-transform:none;letter-spacing:0}
+}
 
 /* ---------- utility ---------- */
 .center{text-align:center}
@@ -345,10 +362,11 @@ table.tbl th{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;colo
 .bk-radio label{flex-direction:row;align-items:center;gap:.45rem;font:400 .95rem/1.3 var(--sans);text-transform:none;letter-spacing:0;color:var(--ink)}
 .bk-actions{grid-column:1 / -1;display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-top:.3rem}
 .bk-note{font:400 .84rem/1.5 var(--sans);color:var(--body-c);margin:.8rem 0 0;max-width:56ch}
+.bk-status:empty{margin:0}
 .bk-error{grid-column:1 / -1;font:600 .9rem/1.4 var(--sans);color:#8c2f22;margin:.2rem 0 0}
 .bk-confirm{border:1px solid var(--brass);padding:1.6rem;max-width:560px}
 .bk-confirm-mark{width:2.2rem;height:2.2rem;border-radius:50%;background:var(--navy);color:var(--ivory);display:flex;align-items:center;justify-content:center;font:600 1.1rem/1 var(--sans);margin:0 0 .9rem}
-.bk-confirm h3{font:600 1.6rem/1.2 var(--serif);color:var(--navy);margin:0 0 .6rem}
+.bk-confirm h2,.bk-confirm h3{font:600 1.6rem/1.2 var(--serif);color:var(--navy);margin:0 0 .6rem}
 .bk-confirm p{margin:0 0 .6rem}
 .bk-confirm .bk-navbtn{margin-top:.5rem}
 @media (max-width:620px){
@@ -378,6 +396,7 @@ table.tbl th{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;colo
 .pt-row-label{font:600 .74rem/1.6 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--navy-soft);min-width:11em}
 .pt-row-main{flex:1}
 .pt-row-side{white-space:nowrap;color:var(--body-c)}
+.nowrap{white-space:nowrap}
 .pt-tag{font:600 .68rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:.35em .7em;border:1px solid var(--hairline);border-radius:999px;color:var(--navy-soft);align-self:center}
 .pt-tag-confirmed{border-color:var(--navy);color:var(--navy)}
 .pt-tag-requested{border-color:var(--brass);color:var(--brass)}
